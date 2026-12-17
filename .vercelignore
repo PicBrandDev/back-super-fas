@@ -1,0 +1,14 @@
+.venv
+.git
+.env
+.env.*
+*.db
+*.log
+uploads
+private
+tests
+docs
+.pytest_cache
+__pycache__
+Dockerfile
+.dockerignore

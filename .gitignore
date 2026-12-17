@@ -6,3 +6,9 @@ uploads/
 *.db
 .env
 *.log
+
+.vercel
+.env*
+
+# provas de ingresso (dados pessoais): nunca no Git
+private/

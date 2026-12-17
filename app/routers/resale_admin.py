@@ -4,7 +4,7 @@ import json
 from datetime import date
 
 from fastapi import APIRouter
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy import func, select
 
 from .. import models as m
@@ -148,10 +148,14 @@ def admin_proof(listing_id: str, artist: ManagedArtist, db: DB):
     proof = db.get(Proof, li.id)
     if not proof:
         raise not_found("Prova não encontrada.")
-    ext = private_uploads.sniff(private_uploads.proof_path(proof.file_path).read_bytes()[:16])
-    return FileResponse(
-        private_uploads.proof_path(proof.file_path), media_type=proof.mime, filename=f"prova-{li.id}{ext[1] if ext else ''}",
-        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"}, content_disposition_type="attachment",
+    data = private_uploads.read_proof(proof.file_path)
+    ext = private_uploads.sniff(data[:16])
+    return Response(
+        data, media_type=proof.mime,
+        headers={
+            "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",
+            "Content-Disposition": f'attachment; filename="prova-{li.id}{ext[1] if ext else ""}"',
+        },
     )
 
 

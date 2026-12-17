@@ -122,15 +122,15 @@ async def create(db: Session, artist: m.Artist, seller: m.User, e: m.Event, tick
         db.commit()
     except ResaleError:
         db.rollback()
-        (private_uploads.private_dir() / name).unlink(missing_ok=True)
+        private_uploads.delete_proof(name)
         raise
     except IntegrityError:  # a trava do banco pegou um código repetido que passou na checagem (duas contas ao mesmo tempo)
         db.rollback()
-        (private_uploads.private_dir() / name).unlink(missing_ok=True)
+        private_uploads.delete_proof(name)
         raise conflict("CODE_DUPLICATE", "Um desses ingressos já está anunciado.") from None
     except Exception:  # erro inesperado: não deixa arquivo órfão na pasta privada
         db.rollback()
-        (private_uploads.private_dir() / name).unlink(missing_ok=True)
+        private_uploads.delete_proof(name)
         raise
     return li
 
@@ -160,17 +160,17 @@ async def resubmit(db: Session, artist: m.Artist, seller: m.User, li: Listing, r
         db.commit()
     except ResaleError:
         db.rollback()
-        (private_uploads.private_dir() / name).unlink(missing_ok=True)
+        private_uploads.delete_proof(name)
         raise
     except IntegrityError:
         db.rollback()
-        (private_uploads.private_dir() / name).unlink(missing_ok=True)
+        private_uploads.delete_proof(name)
         raise conflict("CODE_DUPLICATE", "Um desses ingressos já está anunciado.") from None
     except Exception:
         db.rollback()
-        (private_uploads.private_dir() / name).unlink(missing_ok=True)
+        private_uploads.delete_proof(name)
         raise
-    (private_uploads.private_dir() / old).unlink(missing_ok=True)
+    private_uploads.delete_proof(old)
     db.refresh(li)
     return li
 

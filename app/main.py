@@ -53,9 +53,11 @@ async def lifespan(_: FastAPI):
     if not s.database_url.startswith("sqlite") and (s.jwt_secret == DEV_SECRET or len(s.jwt_secret) < 32):
         raise RuntimeError("Defina JWT_SECRET (32+ caracteres) antes de subir com Postgres.")
     # Cria/atualiza as tabelas e converte dados antigos (ver migrations.py).
-    upgrade(engine)
-    with SessionLocal() as db:
-        seed(db)
+    # Na Vercel isso fica fora da subida (RUN_MIGRATIONS_ON_STARTUP=false): rode `python -m scripts.migrate` a cada deploy.
+    if s.run_migrations_on_startup:
+        upgrade(engine)
+        with SessionLocal() as db:
+            seed(db)
     task = asyncio.create_task(_instagram_loop()) if instagram.enabled() else None
     yield
     if task:
@@ -80,7 +82,11 @@ async def resale_error_handler(request: Request, exc: ResaleError):
 for r in (auth.router, fan.router, clubs.router, club_admin.router, analytics.router, ad_stats.router, carpool.router, detail_admin.router, experiences_admin.router, drops.router, photos.router, ranking.router, pickup_admin.router, master.router, sponsor.router, resale.router, resale_admin.router, vitrines_map.router, chat.router, terms.router):
     app.include_router(r)
 
-Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
+if not uploads.use_bucket():
+    try:
+        Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
+    except OSError:  # disco somente leitura (ex.: Vercel sem bucket): as rotas de upload é que vão falhar, não a subida
+        logging.getLogger("superfas").warning("Não foi possível criar %s", settings.upload_dir)
 
 
 THUMB_WIDTHS = (96, 256, 720, 1080)  # avatar pequeno, avatar grande, foto do feed, cartaz

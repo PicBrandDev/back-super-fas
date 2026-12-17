@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET = "segredo-de-desenvolvimento-troque-em-producao"
@@ -8,10 +9,20 @@ DEV_SECRET = "segredo-de-desenvolvimento-troque-em-producao"
 class Settings(BaseSettings):
     """Configuração lida das variáveis de ambiente (ou de um arquivo .env)."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", populate_by_name=True)
 
     # Ex.: postgresql+psycopg://superfas:senha@db:5432/superfas
-    database_url: str = "sqlite:///./superfas.db"
+    # Na Vercel o Neon entrega NEON_DATABASE_URL (com prefixo, para não colidir com as variáveis AWS_* do Photo Finder).
+    database_url: str = Field("sqlite:///./superfas.db", validation_alias=AliasChoices("DATABASE_URL", "NEON_DATABASE_URL"))
+
+    @field_validator("database_url")
+    @classmethod
+    def _driver_psycopg(cls, v: str) -> str:
+        """Neon/Vercel entregam `postgres://` ou `postgresql://`; o SQLAlchemy precisa do driver psycopg 3 explícito."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     # Segredo dos tokens de login. Precisa ser o MESMO no front (proxy.ts).
     jwt_secret: str = DEV_SECRET
@@ -84,6 +95,13 @@ class Settings(BaseSettings):
     carpool_allow_fake_payment: bool = True
     carpool_fee_bps: int = 0
     resale_allow_fake_payment: bool = False  # fora do SQLite (servidor), o pagamento simulado só liga com esta chave explícita
+    # Bucket S3 PRIVADO das provas dos ingressos (sem acesso público). Vazio = pasta privada em disco. Usa as credenciais UPLOADS_AWS_*.
+    private_s3_bucket: str = ""  # pode ser o mesmo bucket dos uploads: as provas ficam sob o prefixo abaixo
+    private_s3_prefix: str = "private/"
+    # Sobe sem rodar upgrade()/seed(): na Vercel cada cold start seria lento. Rode `python -m scripts.migrate` a cada deploy.
+    run_migrations_on_startup: bool = True
+    # Segredo do Vercel Cron (Authorization: Bearer ...). Vazio = rota /internal/cron/* fechada.
+    cron_secret: str = ""
     private_upload_dir: str = ""  # se vazio: a pasta "private" ao lado do upload_dir
 
 

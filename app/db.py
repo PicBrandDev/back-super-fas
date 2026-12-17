@@ -23,6 +23,10 @@ def make_engine(url: str):
             max_overflow=10,
             connect_args={"keepalives": 1, "keepalives_idle": 30, "keepalives_interval": 10, "keepalives_count": 3},
         )
+        if "-pooler" in url:
+            # Neon (PgBouncer em modo transação): pool pequeno por instância da função e sem prepared statements.
+            kwargs.update(pool_size=2, max_overflow=3, pool_pre_ping=True)
+            kwargs["connect_args"]["prepare_threshold"] = None
     return create_engine(url, **kwargs)
 
 

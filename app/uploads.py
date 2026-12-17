@@ -33,6 +33,11 @@ def _client():
     return boto3.client("s3", **kw)
 
 
+def client():
+    """Cliente S3 compartilhado (credenciais UPLOADS_AWS_*)."""
+    return _client()
+
+
 def _get(key: str) -> bytes | None:
     from botocore.exceptions import ClientError
 

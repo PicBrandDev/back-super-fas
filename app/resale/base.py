@@ -150,6 +150,18 @@ def decrypt(token: str) -> str:
         raise ResaleError("DECRYPT_FAILED", "Não foi possível ler o dado protegido.", 500) from exc
 
 
+def encrypt_bytes(data: bytes) -> bytes:
+    """Cifra um arquivo (prova do ingresso) com a mesma chave Fernet dos dados pessoais."""
+    return _fernet().encrypt(data)
+
+
+def decrypt_bytes(token: bytes) -> bytes:
+    try:
+        return _fernet().decrypt(token)
+    except InvalidToken as exc:  # chave trocada ou arquivo corrompido
+        raise ResaleError("DECRYPT_FAILED", "Não foi possível ler o arquivo protegido.", 500) from exc
+
+
 def pepper_hash(value: str) -> str:
     """HMAC-SHA256 com pepper: compara CPF e códigos de ingresso sem guardar o valor em claro."""
     _require_keys()
